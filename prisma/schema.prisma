@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  phone        String?  @unique
+  passwordHash String
+  fullName     String
+  role         Role     @default(USER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  appointments Appointment[]
+}
+
+model Service {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  durationMinutes Int
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  appointments Appointment[]
+}
+
+model Location {
+  id        String   @id @default(uuid())
+  name      String
+  address   String
+  timezone  String   @default("Europe/Bucharest")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  businessHours BusinessHours[]
+  timeOffs      TimeOff[]
+  appointments  Appointment[]
+}
+
+model BusinessHours {
+  id         String  @id @default(uuid())
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  dayOfWeek  Int     // 0-6, Sunday = 0
+  startTime  String  // "HH:MM"
+  endTime    String  // "HH:MM"
+  isClosed   Boolean @default(false)
+
+  @@unique([locationId, dayOfWeek])
+}
+
+model TimeOff {
+  id         String    @id @default(uuid())
+  locationId String
+  location   Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  startAt    DateTime
+  endAt      DateTime
+  reason     String?
+}
+
+model Appointment {
+  id          String            @id @default(uuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceId   String
+  service     Service           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  locationId  String
+  location    Location          @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  startAt     DateTime
+  endAt       DateTime
+  status      AppointmentStatus  @default(PENDING)
+  cancelReason String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([locationId, startAt, endAt])
+  @@index([userId, createdAt])
+  @@index([locationId])
+  @@index([serviceId])
+}
